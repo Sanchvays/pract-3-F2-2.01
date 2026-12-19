@@ -63,27 +63,71 @@
 <!-- Для URI 1–3: рядки запиту (починаються з ">") і тіло відповіді сервера. -->
 
 ```text
+$ curl -v 'http://www.s30.lab/search/media?limit=67&sort=x#summary'
+> GET /search/media?limit=67&sort=x HTTP/1.1
+> Host: www.s30.lab
+> User-Agent: curl/8.5.0
+> Accept: */*
+server: web-a
+Host: www.s30.lab
+request URI: /search/media?limit=67&sort=x
+path: /search/media
+query: limit=67&sort=x
+client: 10.53.1.1
 
+$ curl -v 'http://blog.s30.lab:80/media/?limit=%D0%BA%D0%B8%D1%97%D0%B2'
+> GET /media/?limit=%D0%BA%D0%B8%D1%97%D0%B2 HTTP/1.1
+> Host: blog.s30.lab
+> User-Agent: curl/8.5.0
+> Accept: */*
+server: web-a
+Host: blog.s30.lab
+request URI: /media/?limit=%D0%BA%D0%B8%D1%97%D0%B2
+path: /media/
+query: limit=%D0%BA%D0%B8%D1%97%D0%B2
+client: 10.53.1.1
+
+$ curl -v 'http://user:pass@canary.s30.lab/search#top'
+* Server auth using Basic with user 'user'
+> GET /search HTTP/1.1
+> Host: canary.s30.lab
+> Authorization: Basic dXNlcjpwYXNz
+> User-Agent: curl/8.5.0
+> Accept: */*
+server: web-b
+Host: canary.s30.lab
+request URI: /search
+path: /search
+query: 
+client: 10.53.1.1
 ```
 
 Значення заголовка `Authorization` і результат декодування:
 
 ```text
-
+echo 'dXNlcjpwYXNz' | base64 -d
+root@ns-s30:/# echo 'dXNlcjpwYXNz' | base64 -d
+user:passroot@ns-s30:/# 
 ```
 
 URI 4: етап, на якому запит не вдається (пошук імені / TCP / TLS), і рядки виводу, що це підтверджують:
 
 ```text
-
+$ curl -v 'https://www.s30.lab:4443/search/../media'
+* Host www.s30.lab:4443 was resolved.
+* IPv4: 10.53.0.80
+*   Trying 10.53.0.80:4443...
+* connect to 10.53.0.80 port 4443 from 10.53.1.1 port 44478 failed: Connection refused
+* Failed to connect to www.s30.lab port 4443 after 1 ms: Couldn't connect to server
+curl: (7) Failed to connect to www.s30.lab port 4443 after 1 ms: Couldn't connect to server
 ```
 
 | Запит | `request URI`, отриманий сервером | `path`, отриманий сервером |
 |---|---|---|
-| звичайний | | |
-| `--path-as-is` | | |
+| звичайний |/media|/media|
+| `--path-as-is` |/search/../media|/media|
 
-Розбіжності між URI та тим, що отримав сервер, і їх пояснення:
+Розбіжності між URI та тим, що отримав сервер, і їх пояснення: 
 
 ## Завдання 2. Проходження ієрархії вручну
 
@@ -212,46 +256,151 @@ s30.lab.                120     IN      NS      ns.s30.lab.
 Вивід `zone-reload`:
 
 ```text
-
+root@ns-s30:/# zone-reload
+zone s30.lab/IN: loaded serial 2026121902
+OK
+zone reload queued
 ```
 
 <!-- Шість запитів до 10.53.1.1 з +norec, по одному на кожен рядок таблиці картки. -->
 
 | Запис | status | Прапорець `aa` | Значення в ANSWER | TTL | Відповідає картці (так/ні) |
 |---|---|---|---|---|---|
-| `www` A | | | | | |
-| псевдонім CNAME | | | | | |
-| `mail` A | | | | | |
-| `@` MX | | | | | |
-| `@` TXT | | | | | |
-| другий хост A | | | | | |
+| `www` A |NOERROR|так|10.53.0.80|120|так|
+| псевдонім CNAME |NOERROR|так|www.s30.lab|120|так|
+| `mail` A |NOERROR|так|10.53.0.80|120|так|
+| `@` MX |NOERROR|так|25 mail.s30.lab|120|так|
+| `@` TXT |NOERROR|так|"lab-token=0488c7da"|120|так|
+| другий хост A |NOERROR|так|10.53.0.81|25|так|
 
 Порівняння відповідей резолвера та власного сервера:
 
 ```text
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> blog.s30.lab
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 52442
+;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
 
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+;; QUESTION SECTION:
+;blog.s30.lab.                  IN      A
+
+;; ANSWER SECTION:
+blog.s30.lab.           120     IN      CNAME   www.s30.lab.
+www.s30.lab.            120     IN      A       10.53.0.80
+
+;; Query time: 0 msec
+;; SERVER: 10.53.0.53#53(10.53.0.53) (UDP)
+;; WHEN: Sat Dec 19 18:18:31 UTC 2026
+;; MSG SIZE  rcvd: 75
+
+root@ns-s30:/# dig @10.53.1.1 blog.s30.lab +norec
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.53.1.1 blog.s30.lab +norec
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 37308
+;; flags: qr aa; QUERY: 1, ANSWER: 2, AUTHORITY: 1, ADDITIONAL: 2
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: d674eed4098612c4010000006b26ca7c6decdcd753d6e68a (good)
+;; QUESTION SECTION:
+;blog.s30.lab.                  IN      A
+
+;; ANSWER SECTION:
+blog.s30.lab.           120     IN      CNAME   www.s30.lab.
+www.s30.lab.            120     IN      A       10.53.0.80
+
+;; AUTHORITY SECTION:
+s30.lab.                120     IN      NS      ns.s30.lab.
+
+;; ADDITIONAL SECTION:
+ns.s30.lab.             120     IN      A       10.53.1.1
+
+;; Query time: 1 msec
+;; SERVER: 10.53.1.1#53(10.53.1.1) (UDP)
+;; WHEN: Sat Dec 19 18:18:36 UTC 2026
+;; MSG SIZE  rcvd: 136
+
+root@ns-s30:/# dig s30.lab MX
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> s30.lab MX
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 9036
+;; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+;; QUESTION SECTION:
+;s30.lab.                       IN      MX
+
+;; ANSWER SECTION:
+s30.lab.                120     IN      MX      25 mail.s30.lab.
+
+;; Query time: 3 msec
+;; SERVER: 10.53.0.53#53(10.53.0.53) (UDP)
+;; WHEN: Sat Dec 19 18:18:40 UTC 2026
+;; MSG SIZE  rcvd: 57
+
+root@ns-s30:/# dig @10.53.1.1 s30.lab MX +norec
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.53.1.1 s30.lab MX +norec
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 22395
+;; flags: qr aa; QUERY: 1, ANSWER: 1, AUTHORITY: 1, ADDITIONAL: 3
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 3130120d7529af11010000006b26ca845d8ae01f49d2064a (good)
+;; QUESTION SECTION:
+;s30.lab.                       IN      MX
+
+;; ANSWER SECTION:
+s30.lab.                120     IN      MX      25 mail.s30.lab.
+
+;; AUTHORITY SECTION:
+s30.lab.                120     IN      NS      ns.s30.lab.
+
+;; ADDITIONAL SECTION:
+mail.s30.lab.           120     IN      A       10.53.0.80
+ns.s30.lab.             120     IN      A       10.53.1.1
+
+;; Query time: 1 msec
+;; SERVER: 10.53.1.1#53(10.53.1.1) (UDP)
+;; WHEN: Sat Dec 19 18:18:44 UTC 2026
+;; MSG SIZE  rcvd: 134
 ```
 
 | Запит | flags | ANSWER (кількість, типи) | AUTHORITY (кількість, типи) | ADDITIONAL (кількість, типи) | TTL |
 |---|---|---|---|---|---|
-| псевдонім через resolver-a | | | | | |
-| псевдонім через 10.53.1.1 | | | | | |
-| MX через resolver-a | | | | | |
-| MX через 10.53.1.1 | | | | | |
+| псевдонім через resolver-a |qr rd ra|2 CNAME A|0|0|120|
+| псевдонім через 10.53.1.1 |qr aa|2 CNAME A|1 NS|1 A|120|
+| MX через resolver-a |qr rd ra|1 MX|0|0|120|
+| MX через 10.53.1.1 |qr aa|1 MX|1 NS|2 A, A|120|
 
 Пояснення відмінностей:
 
 Повідомлення `zone-check` після тимчасового додавання `@ IN CNAME www`:
 
 ```text
-
+root@ns-s30:/# zone-check
+dns_master_load: /lab/zone/s30.lab.zone:22: s30.lab: CNAME and other data
+zone s30.lab/IN: loading from master file /lab/zone/s30.lab.zone failed: CNAME and other data
+zone s30.lab/IN: not loaded due to errors.
 ```
 
-1. Який TTL має кожен запис зони і звідки це значення взято?
+1. Який TTL має кожен запис зони і звідки це значення взято? - 120 с у всіх, окрім canary. Значення береться з $TTL 120
 
-2. Скільки записів містить секція ANSWER у відповіді на запит псевдоніма і чому?
+2. Скільки записів містить секція ANSWER у відповіді на запит псевдоніма і чому? - Два записи. Тому що резолвер і сервер віддають увесь ланцюжок, щоб клієнту не потрыбно було робити додатковий запит
 
-3. Чому запис CNAME неможливо розмістити для імені `@`?
+3. Чому запис CNAME неможливо розмістити для імені `@`? - Запис CNAME каже, що ім'я є псевдонімом іншого імені, тому за RFC 1034 і RFC 2181 воно не може мати жодних інших записів.
 
 ## Завдання 4. TTL і видимість змін
 

@@ -10,11 +10,11 @@
 
 | Поле | Значення |
 |---|---|
-| ПІБ | |
-| Група | |
-| Ідентифікатор (`sNN`) | |
-| Дата виконання | |
-| Середовище | <!-- GitHub Codespaces або інше; якщо інше, вказати яке --> |
+| ПІБ |Сопран Олександр Олександрович|
+| Група |F2|
+| Ідентифікатор (`sNN`) |s30|
+| Дата виконання |19.12.2026|
+| Середовище |GitHub Codespaces|
 | Версія `dig` | <!-- перший рядок виводу команди dig -v у терміналі стенда --> |
 
 ## Параметри варіанта
@@ -23,14 +23,14 @@
 
 | Параметр | Значення |
 |---|---|
-| `$TTL`, с | |
-| TTL запису SOA, с | |
-| Поле `minimum` SOA, с | |
-| Псевдонім (CNAME на `www`) | |
-| Другий хост і його TTL, с | |
-| Пріоритет MX | |
-| Токен TXT | |
-| Ім'я для завдання 5 | |
+| `$TTL`, с |120|
+| TTL запису SOA, с |15|
+| Поле `minimum` SOA, с |30|
+| Псевдонім (CNAME на `www`) |blog|
+| Другий хост і його TTL, с |canary, 25|
+| Пріоритет MX |25|
+| Токен TXT |0488c7da|
+| Ім'я для завдання 5 |new-hxhsl.s30.lab|
 
 ## Завдання 1. Складові URI
 
@@ -40,23 +40,23 @@
 
 | № | scheme | userinfo | host | port | path | query | fragment |
 |---|---|---|---|---|---|---|---|
-| 1 | | | | | | | |
-| 2 | | | | | | | |
-| 3 | | | | | | | |
-| 4 | | | | | | | |
-| 5 | | | | | | | |
+| 1 |http|-|www.s30.lab	|80|/search/media|limit=67&sort=x|summary|
+| 2 |http|-|blog.s30.lab|80|/media/|limit=%D0%BA%D0%B8%D1%97%D0%B2|-|
+| 3 |http|user:pass|canary.s30.lab|80|/search|-|top|
+| 4 |https|-|www.s30.lab|4443|/search/../media|-|-|
+| 5 |mailto|-|-|-|admin@s30.lab|subject=search|-|
 
 | № | Ім'я, що запитується в DNS | Заголовок `Host` | Ціль запиту (request target) |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
-| 4 | | | |
-| 5 | | | |
+| 1 |www.s30.lab|www.s30.lab|/search/media?limit=67&sort=x|
+| 2 |blog.s30.lab|blog.s30.lab|/media/?limit=%D0%BA%D0%B8%D1%97%D0%B2|
+| 3 |canary.s30.lab|canary.s30.lab|/search|
+| 4 |www.s30.lab|www.s30.lab:4443|/search/../media (curl без --path-as-is надішле /media)|
+| 5 |-|-|-|
 
-Декодоване значення параметра URI 2:
+Декодоване значення параметра URI 2: %D0%BA = к, %D0%B8 = и, %D1%97 = ї, %D0%B2 = в. КИЇВ
 
-Чому URI 5 не має складової host, хоча містить символ `@`:
+Чому URI 5 не має складової host, хоча містить символ `@`: після mailto немає //. А за RFC 3986 складова authority починається лише з //. Тому все після схеми до ? є path а @ — звичайний символ шляху. admin@s30.lab — адреса пошти а не userinfo та host
 
 ### 1.2. Перевірка (після завдання 3)
 
@@ -88,31 +88,124 @@ URI 4: етап, на якому запит не вдається (пошук і
 ## Завдання 2. Проходження ієрархії вручну
 
 ```text
+root@ns-s30:/# dig @10.53.0.2 ns.s30.lab A +norec
 
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.53.0.2 ns.s30.lab A +norec
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4262
+;; flags: qr; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 2
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: d725464ab5bf8a41010000006b26bb3e410696eff96a8013 (good)
+;; QUESTION SECTION:
+;ns.s30.lab.                    IN      A
+
+;; AUTHORITY SECTION:
+lab.                    172800  IN      NS      ns1.nic.lab.
+
+;; ADDITIONAL SECTION:
+ns1.nic.lab.            172800  IN      A       10.53.0.3
+
+;; Query time: 81 msec
+;; SERVER: 10.53.0.2#53(10.53.0.2) (UDP)
+;; WHEN: Sat Dec 19 17:13:34 UTC 2026
+;; MSG SIZE  rcvd: 111
+
+root@ns-s30:/# dig @10.53.0.3 ns.s30.lab A +norec
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.53.0.3 ns.s30.lab A +norec
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 13440
+;; flags: qr; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 2
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: ded7111504b3773f010000006b26bb4384170697f588dba0 (good)
+;; QUESTION SECTION:
+;ns.s30.lab.                    IN      A
+
+;; AUTHORITY SECTION:
+s30.lab.                3600    IN      NS      ns.s30.lab.
+
+;; ADDITIONAL SECTION:
+ns.s30.lab.             3600    IN      A       10.53.1.1
+
+;; Query time: 81 msec
+;; SERVER: 10.53.0.3#53(10.53.0.3) (UDP)
+;; WHEN: Sat Dec 19 17:13:39 UTC 2026
+;; MSG SIZE  rcvd: 97
+
+root@ns-s30:/# dig @10.53.1.1 ns.s30.lab A +norec
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.53.1.1 ns.s30.lab A +norec
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 20081
+;; flags: qr aa; QUERY: 1, ANSWER: 1, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 6467ab0bbc12c766010000006b26bb4826602611bf44cfee (good)
+;; QUESTION SECTION:
+;ns.s30.lab.                    IN      A
+
+;; ANSWER SECTION:
+ns.s30.lab.             120     IN      A       10.53.1.1
+
+;; AUTHORITY SECTION:
+s30.lab.                120     IN      NS      ns.s30.lab.
+
+;; Query time: 1 msec
+;; SERVER: 10.53.1.1#53(10.53.1.1) (UDP)
+;; WHEN: Sat Dec 19 17:13:44 UTC 2026
+;; MSG SIZE  rcvd: 97
 ```
 
 | Сервер | status | flags | ANSWER | AUTHORITY | ADDITIONAL |
 |---|---|---|---|---|---|
-| 10.53.0.2 | | | | | |
-| 10.53.0.3 | | | | | |
-| 10.53.1.1 | | | | | |
+| 10.53.0.2 |NOERROR|qr|0|1 NS lab|1 A|
+| 10.53.0.3 |NOERROR|qr|0|1 NS|1 A|
+| 10.53.1.1 |NOERROR|qr|1 A|1 NS|0|
 
 Вивід `dig ns.sNN.lab A +trace`:
 
 ```text
+root@ns-s30:/# dig ns.s30.lab A +trace
 
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> ns.s30.lab A +trace
+;; global options: +cmd
+.                       85383   IN      NS      a.root-servers.net.
+;; Received 59 bytes from 10.53.0.53#53(10.53.0.53) in 0 ms
+
+lab.                    172800  IN      NS      ns1.nic.lab.
+;; Received 111 bytes from 10.53.0.2#53(a.root-servers.net) in 81 ms
+
+s30.lab.                3600    IN      NS      ns.s30.lab.
+;; Received 97 bytes from 10.53.0.3#53(ns1.nic.lab) in 41 ms
+
+ns.s30.lab.             120     IN      A       10.53.1.1
+s30.lab.                120     IN      NS      ns.s30.lab.
+;; Received 97 bytes from 10.53.1.1#53(ns.s30.lab) in 0 ms
 ```
 
 | Запит | TTL запису NS | Прапорець `aa` | Секція, у якій міститься NS |
 |---|---|---|---|
-| `dig @10.53.0.3 sNN.lab NS +norec` | | | |
-| `dig @10.53.1.1 sNN.lab NS +norec` | | | |
+| `dig @10.53.0.3 sNN.lab NS +norec` |3600|ні qr|AUTHORITY|
+| `dig @10.53.1.1 sNN.lab NS +norec` |120|так qr aa|ANSWER|
 
-1. Які відповіді є відсиланнями і за якими ознаками це визначено?
+1. Які відповіді є відсиланнями і за якими ознаками це визначено? - 
+Відсилання: 10.53.0.2 і 10.53.0.3
+Ознаки: ANSWER порожній, в AUTHORITY є NS, немає aa, в ADDITIONAL є адреса сервера
 
-2. Для чого у відповіді TLD присутній запис у секції ADDITIONAL і що сталося б, якби його не було?
+2. Для чого у відповіді TLD присутній запис у секції ADDITIONAL і що сталося б, якби його не було? - Запис в ADDITIONAL дає адресу сервера ns.s30.lab усередині зони s30.lab яку сервер сам обслуговує, тож без адреси резолвер не зміг би до нього звернутись
 
-3. Яка з двох копій запису NS є авторитативною і чому?
+3. Яка з двох копій запису NS є авторитативною і чому? - Авторитативна копія 10.53.1.1 - аа, запис у секції ANSWER, і сервер сам є власником зони. Копія на TLD є лише делегуванням, вона без aa і лежить в AUTHORIT
 
 ## Завдання 3. Заповнення власної зони
 
